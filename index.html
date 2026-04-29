@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual CRISPR-KRAS Detection Lab</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-1: #06111a;
+            --bg-2: #0c1f2f;
+            --panel: rgba(14, 25, 40, 0.88);
+            --panel-2: rgba(6, 13, 22, 0.92);
+            --cyan: #58d7ff;
+            --green: #5fffaa;
+            --blue: #7ac8ff;
+            --amber: #ffc857;
+            --red: #ff6b7f;
+            --mut: #ff7b72;
+            --text: #eef9ff;
+            --soft: #9fb8c9;
+            --line: rgba(88, 215, 255, 0.25);
+        }
+
+        body {
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(88, 215, 255, 0.18), transparent 20%),
+                radial-gradient(circle at 85% 10%, rgba(95, 255, 170, 0.1), transparent 22%),
+                linear-gradient(135deg, var(--bg-1) 0%, #0a1725 45%, var(--bg-2) 100%);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .lab-container {
+            height: 100vh;
+            display: grid;
+            grid-template-rows: 84px 1fr;
+        }
+
+        .header {
+            background: rgba(2, 7, 14, 0.88);
+            border-bottom: 1px solid rgba(88, 215, 255, 0.35);
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            backdrop-filter: blur(14px);
+        }
+
+        .title-block h1 {
+            font-size: 1.9rem;
+            letter-spacing: 0.04em;
+            color: var(--text);
+        }
+
+        .title-block p {
+            color: var(--soft);
+            font-size: 0.92rem;
+            margin-top: 4px;
+        }
+
+        .progress-bar {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .step-indicator {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 3px solid rgba(88, 215, 255, 0.45);
+            background: rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            font-weight: 700;
+            position: relative;
+            transition: 0.35s ease;
+        }
+
+        .step-indicator.active {
+            background: linear-gradient(135deg, #7affc5, #4ee6ff);
+            color: #03121d;
+            border-color: rgba(95, 255, 170, 0.9);
+            box-shadow: 0 0 34px rgba(95, 255, 170, 0.55);
+            transform: translateY(-2px) scale(1.06);
+        }
+
+        .step-indicator.done {
+            border-color: rgba(95, 255, 170, 0.6);
+            background: rgba(95, 255, 170, 0.16);
+            color: var(--green);
+        }
+
+        .step-indicator::after {
+            content: "";
+            position: absolute;
+            right: -14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 3px;
+            background: rgba(88, 215, 255, 0.3);
+        }
+
+        .step-indicator:last-child::after {
+            display: none;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .sound-btn {
+            border: 1px solid rgba(88, 215, 255, 0.24);
+            background: rgba(255,255,255,0.06);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 10px 14px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .nav-btn,
+        .reset-btn,
+        .start-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 12px 22px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            transition: 0.25s ease;
+        }
+
+        .nav-btn {
+            color: #04111c;
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            box-shadow: 0 10px 30px rgba(88, 215, 255, 0.28);
+        }
+
+        .nav-btn:hover,
+        .start-btn:hover,
+        .reset-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .nav-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .reset-btn {
+            background: linear-gradient(135deg, rgba(255, 107, 127, 0.9), rgba(255, 164, 111, 0.85));
+            color: white;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 250px 1fr 230px;
+            gap: 18px;
+            padding: 18px;
+            overflow: hidden;
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(19, 35, 52, 0.92), rgba(8, 16, 27, 0.96));
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            border-radius: 24px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 18px 55px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+        }
+
+        .side-panel {
+            display: grid;
+            grid-template-rows: auto auto 1fr;
+        }
+
+        .protocol-list {
+            padding: 0 14px 14px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .protocol-step {
+            display: grid;
+            grid-template-columns: 32px 1fr;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(88, 215, 255, 0.12);
+            background: rgba(255,255,255,0.03);
+            min-height: 54px;
+        }
+
+        .protocol-step.active {
+            border-color: rgba(95,255,170,0.6);
+            box-shadow: 0 0 22px rgba(95,255,170,0.12);
+            background: rgba(95,255,170,0.08);
+        }
+
+        .protocol-step.done {
+            opacity: 0.72;
+        }
+
+        .protocol-num {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 0.84rem;
+            background: rgba(88, 215, 255, 0.12);
+            color: var(--cyan);
+        }
+
+        .protocol-step.active .protocol-num {
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            color: #04111c;
+        }
+
+        .protocol-name {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .protocol-mini {
+            color: var(--soft);
+            font-size: 0.74rem;
+            margin-top: 2px;
+            line-height: 1.3;
+        }
+
+        .control-card {
+            margin: 0 14px 14px;
+            padding: 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(95,255,170,0.24);
+            background: linear-gradient(180deg, rgba(10, 22, 35, 0.92), rgba(5, 12, 21, 0.96));
+        }
+
+        .control-card h3 {
+            color: var(--cyan);
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+
+        .control-card p {
+            color: var(--soft);
+            line-height: 1.4;
+            font-size: 0.86rem;
+        }
+
+        .control-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .control-tag {
+            border-radius: 999px;
+            padding: 6px 10px;
+            font-size: 0.72rem;
+            background: rgba(88, 215, 255, 0.08);
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            color: var(--soft);
+        }
+
+        .step-action-btn {
+            margin-top: 14px;
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 12px 14px;
+            font-weight: 700;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            color: #04111c;
+            box-shadow: 0 10px 24px rgba(88, 215, 255, 0.18);
+        }
+
+        .step-action-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .panel-header {
+            padding: 18px 20px 12px;
+            border-bottom: 1px solid rgba(88, 215, 255, 0.12);
+        }
+
+        .panel-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--cyan);
+        }
+
+        .panel-subtitle {
+            margin-top: 6px;
+            color: var(--soft);
+            line-height: 1.45;
+            font-size: 0.94rem;
+        }
+
+        .instructions {
+            margin: 14px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(6, 13, 22, 0.72);
+            border: 1px solid rgba(95, 255, 170, 0.2);
+            color: #dff8ea;
+            line-height: 1.45;
+            font-size: 0.9rem;
+        }
+
+        .equipment-grid {
+            padding: 0 14px 14px;
+            display: grid;
+            gap: 10px;
+            overflow-y: auto;
+        }
+
+        .equipment {
+            border-radius: 16px;
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            padding: 12px;
+            background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            transition: 0.3s ease;
+            position: relative;
+            min-height: 88px;
+        }
+
+        .equipment.active {
+            border-color: rgba(95, 255, 170, 0.55);
+            box-shadow: 0 0 28px rgba(95, 255, 170, 0.12);
+        }
+
+        .equipment.clickable {
+            cursor: pointer;
+        }
+
+        .equipment.clickable:hover {
+            transform: translateY(-2px);
+            border-color: rgba(95, 255, 170, 0.75);
+        }
+
+        .equipment-top {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .equipment-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            font-size: 1.5rem;
+            background: rgba(88, 215, 255, 0.1);
+            box-shadow: inset 0 0 20px rgba(88, 215, 255, 0.12);
+        }
+
+        .equipment-title {
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .equipment-status {
+            margin-top: 6px;
+            color: var(--soft);
+            font-size: 0.83rem;
+            line-height: 1.35;
+        }
+
+        .chip-list,
+        .readout-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .chip,
+        .readout {
+            border-radius: 999px;
+            padding: 6px 9px;
+            font-size: 0.72rem;
+            letter-spacing: 0.03em;
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            background: rgba(8, 17, 28, 0.8);
+            color: var(--soft);
+        }
+
+        .chip.active,
+        .readout.active {
+            color: #04111c;
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            border-color: transparent;
+            font-weight: 700;
+        }
+
+        .stage-panel {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            min-height: 0;
+        }
+
+        .stage-callout {
+            position: absolute;
+            left: 32px;
+            top: 26px;
+            z-index: 12;
+            max-width: 340px;
+            border-radius: 22px;
+            padding: 18px 20px;
+            background: rgba(5, 12, 21, 0.84);
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            backdrop-filter: blur(12px);
+        }
+
+        .stage-callout h4 {
+            color: var(--cyan);
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+        }
+
+        .stage-callout p {
+            color: var(--soft);
+            font-size: 0.95rem;
+            line-height: 1.45;
+        }
+
+        .scene-action-wrap {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 42px;
+            z-index: 15;
+        }
+
+        .phase-banner {
+            position: absolute;
+            top: 108px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 13;
+            min-width: 420px;
+            text-align: center;
+            padding: 14px 22px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(14, 33, 49, 0.95), rgba(5, 12, 21, 0.92));
+            border: 1px solid rgba(88, 215, 255, 0.22);
+            color: var(--text);
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: 0.03em;
+            opacity: 0;
+            transition: 0.2s ease;
+            box-shadow: 0 18px 38px rgba(0,0,0,0.28), 0 0 30px rgba(88, 215, 255, 0.18);
+        }
+
+        .phase-banner.visible {
+            opacity: 1;
+        }
+
+        .phase-banner.hidden {
+            display: none !important;
+        }
+
+        .video-frame {
+            position: absolute;
+            left: 50%;
+            top: 88px;
+            transform: translateX(-50%);
+            z-index: 9;
+            width: min(760px, calc(100% - 120px));
+            height: 250px;
+            border-radius: 26px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            background: rgba(3, 8, 14, 0.96);
+            box-shadow: 0 24px 65px rgba(0, 0, 0, 0.42), 0 0 44px rgba(88, 215, 255, 0.14);
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+
+        .video-frame.failed {
+            border-color: rgba(255, 107, 127, 0.45);
+            box-shadow: 0 24px 65px rgba(0, 0, 0, 0.42), 0 0 44px rgba(255, 107, 127, 0.14);
+        }
+
+        .video-frame.visible {
+            opacity: 1;
+        }
+
+        .video-frame iframe,
+        .video-frame video {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            object-fit: cover;
+        }
+
+        .video-caption {
+            position: absolute;
+            left: 18px;
+            right: 18px;
+            bottom: 16px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(4, 10, 18, 0.82);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: var(--text);
+            font-size: 0.98rem;
+            line-height: 1.4;
+            backdrop-filter: blur(8px);
+        }
+
+
+        .scene-action-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 12px 18px;
+            font-weight: 700;
+            cursor: pointer;
+            background: linear-gradient(135deg, rgba(95,255,170,0.95), rgba(88,215,255,0.95));
+            color: #04111c;
+            box-shadow: 0 16px 34px rgba(88,215,255,0.22);
+        }
+
+        .scene-action-btn.hidden {
+            display: none !important;
+        }
+
+        .lab-video-frame {
+            position: absolute;
+            left: 50%;
+            top: 54%;
+            transform: translate(-50%, -50%);
+            width: min(900px, 90%);
+            height: 430px;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid rgba(88, 215, 255, 0.22);
+            background: rgba(3, 9, 15, 0.96);
+            box-shadow: 0 26px 64px rgba(0,0,0,0.38), 0 0 44px rgba(88, 215, 255, 0.16);
+            z-index: 7;
+        }
+
+        .lab-video-frame iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+        }
+
+        .lab-video-caption {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 16px;
+            background: rgba(3, 8, 14, 0.84);
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            color: var(--text);
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+            z-index: 2;
+        }
+
+        .stage-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 14px 18px 10px;
+            border-bottom: 1px solid rgba(88, 215, 255, 0.12);
+        }
+
+        .stage-title h2 {
+            font-size: 1.35rem;
+            color: var(--text);
+        }
+
+        .stage-title p {
+            color: var(--soft);
+            margin-top: 4px;
+            line-height: 1.35;
+            font-size: 0.92rem;
+        }
+
+        .badge {
+            align-self: flex-start;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(88, 215, 255, 0.1);
+            border: 1px solid rgba(88, 215, 255, 0.24);
+            color: var(--cyan);
+            font-size: 0.84rem;
+            letter-spacing: 0.04em;
+        }
+
+        .lab-stage {
+            position: relative;
+            margin: 14px;
+            border-radius: 22px;
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            background:
+                linear-gradient(180deg, rgba(9, 21, 35, 0.95), rgba(4, 10, 18, 0.96)),
+                linear-gradient(90deg, transparent 96%, rgba(255,255,255,0.03) 100%);
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .lab-stage::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(88, 215, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(88, 215, 255, 0.05) 1px, transparent 1px);
+            background-size: 44px 44px;
+            pointer-events: none;
+        }
+
+        .stage-scene {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 620px;
+        }
+
+        .scene-object {
+            position: absolute;
+            transition: 0.32s ease;
+        }
+
+        .bench-surface {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 26%;
+            background: linear-gradient(180deg, rgba(31, 68, 97, 0.22), rgba(8, 17, 28, 0.92));
+            border-top: 1px solid rgba(88, 215, 255, 0.15);
+            box-shadow: inset 0 18px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .ambient-monitor {
+            top: 28px;
+            right: 28px;
+            width: 132px;
+            height: 78px;
+            border-radius: 18px;
+            border: 1px solid rgba(88, 215, 255, 0.24);
+            background: linear-gradient(160deg, rgba(12, 22, 35, 0.96), rgba(5, 10, 17, 0.98));
+            box-shadow: 0 0 30px rgba(88, 215, 255, 0.1);
+            padding: 10px;
+            opacity: 0.55;
+        }
+
+        .monitor-grid {
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .monitor-box {
+            border-radius: 12px;
+            background: rgba(88, 215, 255, 0.08);
+            border: 1px solid rgba(88, 215, 255, 0.12);
+            display: grid;
+            place-items: center;
+            color: var(--soft);
+            font-size: 0.62rem;
+            text-align: center;
+            padding: 4px;
+        }
+
+        .test-tube-rack {
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 112px;
+            width: 320px;
+            height: 250px;
+            padding-top: 44px;
+            display: flex;
+            justify-content: center;
+            gap: 44px;
+        }
+
+        .rack-base {
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            bottom: 0;
+            height: 32px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, rgba(79, 120, 150, 0.45), rgba(18, 34, 49, 0.98));
+            border: 1px solid rgba(122, 200, 255, 0.3);
+        }
+
+        .tube {
+            position: relative;
+            width: 78px;
+            height: 182px;
+            border-radius: 18px 18px 24px 24px;
+            border: 2px solid rgba(167, 225, 255, 0.55);
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+            box-shadow: inset 0 0 22px rgba(255,255,255,0.06);
+            overflow: hidden;
+            transition: 0.3s ease;
+        }
+
+        .tube::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0));
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        .tube:hover {
+            transform: translateY(-8px) scale(1.04);
+            box-shadow: 0 0 38px rgba(88, 215, 255, 0.34);
+        }
+
+        .tube.selected {
+            transform: translateY(-10px);
+            box-shadow: 0 0 35px rgba(95, 255, 170, 0.34);
+            border-color: rgba(95, 255, 170, 0.75);
+            animation: selectedTubePulse 1.2s ease-in-out infinite;
+        }
+
+        @keyframes selectedTubePulse {
+            0%, 100% {
+                box-shadow: 0 0 30px rgba(95, 255, 170, 0.28);
+            }
+            50% {
+                box-shadow: 0 0 52px rgba(95, 255, 170, 0.58);
+            }
+        }
+
+        .tube-fluid {
+            position: absolute;
+            left: 6px;
+            right: 6px;
+            bottom: 8px;
+            height: 58%;
+            border-radius: 14px 14px 18px 18px;
+            background: linear-gradient(180deg, rgba(255, 91, 111, 0.96), rgba(146, 12, 32, 0.95));
+            box-shadow: inset 0 0 18px rgba(255,255,255,0.18);
+        }
+
+        .tube-label {
+            position: absolute;
+            top: 14px;
+            width: 100%;
+            text-align: center;
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: var(--text);
+        }
+
+        .sample-tag {
+            position: absolute;
+            bottom: -34px;
+            width: 100%;
+            text-align: center;
+            color: var(--soft);
+            font-size: 0.95rem;
+        }
+
+        .pipette-tool {
+            top: 110px;
+            left: 310px;
+            width: 170px;
+            height: 48px;
+            transform: rotate(-20deg);
+            cursor: grab;
+            z-index: 5;
+        }
+
+        .pipette-body {
+            position: absolute;
+            inset: 0;
+            border-radius: 24px;
+            background: linear-gradient(90deg, #d9f6ff 0%, #8de4ff 48%, #35c6ff 100%);
+            box-shadow: 0 0 20px rgba(88, 215, 255, 0.25);
+        }
+
+        .pipette-body::after {
+            content: "";
+            position: absolute;
+            right: -22px;
+            top: 16px;
+            width: 34px;
+            height: 10px;
+            border-radius: 10px;
+            background: linear-gradient(90deg, #ffd27c, #ff9f43);
+        }
+
+        .pipette-tip {
+            position: absolute;
+            left: -28px;
+            top: 18px;
+            width: 36px;
+            height: 8px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, rgba(215, 247, 255, 0.9), rgba(88, 215, 255, 0.6));
+        }
+
+        .pipette-drop {
+            position: absolute;
+            left: -6px;
+            top: 24px;
+            width: 10px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, rgba(88, 215, 255, 0.95), rgba(88, 215, 255, 0));
+            opacity: 0;
+        }
+
+        .pipette-tool.dispense .pipette-drop {
+            animation: drip 0.8s ease-out 1;
+        }
+
+        @keyframes drip {
+            0% { opacity: 0; transform: translateY(0); }
+            20% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(90px); }
+        }
+
+        .extraction-zone {
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 96px;
+            width: 270px;
+            height: 180px;
+            border-radius: 24px;
+            border: 1px dashed rgba(95, 255, 170, 0.28);
+            background: rgba(95, 255, 170, 0.04);
+            display: grid;
+            place-items: center;
+            color: rgba(223, 248, 234, 0.75);
+            text-align: center;
+            padding: 20px;
+            line-height: 1.5;
+            font-size: 1rem;
+        }
+
+        .extraction-zone.ready {
+            border-color: rgba(95, 255, 170, 0.6);
+            box-shadow: 0 0 22px rgba(95, 255, 170, 0.14);
+        }
+
+        .microtube {
+            left: calc(50% - 190px);
+            bottom: 116px;
+            width: 94px;
+            height: 124px;
+            border-radius: 18px 18px 22px 22px;
+            border: 2px solid rgba(167, 225, 255, 0.55);
+            background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+            box-shadow: inset 0 0 18px rgba(255,255,255,0.06);
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .microtube.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .microtube::after {
+            content: "";
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            height: 56%;
+            border-radius: 12px 12px 16px 16px;
+            background: linear-gradient(180deg, rgba(88, 215, 255, 0.92), rgba(55, 92, 175, 0.95));
+        }
+
+        .microtube-label {
+            position: absolute;
+            bottom: -32px;
+            width: 100%;
+            text-align: center;
+            color: var(--soft);
+            font-size: 0.95rem;
+        }
+
+        .dna-cluster {
+            left: calc(50% + 6px);
+            bottom: 108px;
+            width: 260px;
+            height: 170px;
+            opacity: 0;
+            transform: translateY(16px);
+        }
+
+        .centrifuge-unit {
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 88px;
+            width: 280px;
+            height: 220px;
+            opacity: 0;
+        }
+
+        .centrifuge-unit.visible {
+            opacity: 1;
+        }
+
+        .centrifuge-body {
+            position: absolute;
+            inset: 36px 10px 0;
+            border-radius: 26px;
+            background: linear-gradient(180deg, rgba(32, 48, 66, 0.98), rgba(9, 18, 30, 1));
+            border: 1px solid rgba(88, 215, 255, 0.2);
+            box-shadow: 0 24px 42px rgba(0,0,0,0.35);
+        }
+
+        .centrifuge-lid {
+            position: absolute;
+            left: 34px;
+            right: 34px;
+            top: 0;
+            height: 86px;
+            border-radius: 24px 24px 30px 30px;
+            background: linear-gradient(180deg, rgba(137, 229, 255, 0.32), rgba(75, 128, 177, 0.18));
+            border: 1px solid rgba(136, 219, 255, 0.38);
+            backdrop-filter: blur(4px);
+        }
+
+        .centrifuge-rotor {
+            position: absolute;
+            left: 50%;
+            top: 96px;
+            width: 108px;
+            height: 108px;
+            margin-left: -54px;
+            border-radius: 50%;
+            border: 4px solid rgba(88, 215, 255, 0.3);
+            background: radial-gradient(circle at center, rgba(88, 215, 255, 0.35), rgba(15, 29, 44, 1));
+        }
+
+        .centrifuge-rotor::before,
+        .centrifuge-rotor::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 70px;
+            height: 8px;
+            margin-left: -35px;
+            margin-top: -4px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(95,255,170,0.9), rgba(88,215,255,0.9));
+        }
+
+        .centrifuge-rotor::after {
+            transform: rotate(90deg);
+        }
+
+        .centrifuge-unit.spin .centrifuge-rotor {
+            animation: fastSpin 0.16s linear infinite;
+            box-shadow: 0 0 34px rgba(88, 215, 255, 0.38);
+        }
+
+        @keyframes fastSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .dna-cluster.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .helix {
+            position: absolute;
+            inset: 0;
+        }
+
+        .strand {
+            position: absolute;
+            width: 16px;
+            height: 150px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, rgba(88, 215, 255, 0.95), rgba(88, 215, 255, 0.1));
+            animation: shimmer 2s linear infinite;
+        }
+
+        .strand.left {
+            left: 78px;
+            transform: rotate(18deg);
+        }
+
+        .strand.right {
+            right: 78px;
+            transform: rotate(-18deg);
+        }
+
+        .rung {
+            position: absolute;
+            left: 92px;
+            width: 40px;
+            height: 4px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, rgba(95,255,170,0.7), rgba(122,200,255,0.9));
+            transform-origin: center;
+        }
+
+        .rung:nth-child(3n) { background: linear-gradient(90deg, rgba(255,200,87,0.75), rgba(95,255,170,0.8)); }
+
+        @keyframes shimmer {
+            0%, 100% { box-shadow: 0 0 10px rgba(88, 215, 255, 0.2); }
+            50% { box-shadow: 0 0 18px rgba(88, 215, 255, 0.45); }
+        }
+
+        .floating-label {
+            position: absolute;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(4, 10, 18, 0.9);
+            border: 1px solid rgba(88, 215, 255, 0.2);
+            color: var(--text);
+            font-size: 0.74rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+        }
+
+        .pcr-machine {
+            left: 90px;
+            bottom: 74px;
+            width: 320px;
+            height: 250px;
+            border-radius: 28px;
+            background: linear-gradient(160deg, rgba(28, 42, 56, 0.95), rgba(8, 17, 28, 0.98));
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .pcr-machine.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .pcr-screen {
+            position: absolute;
+            left: 18px;
+            right: 18px;
+            top: 18px;
+            height: 84px;
+            border-radius: 18px;
+            background: linear-gradient(180deg, rgba(12, 37, 54, 0.98), rgba(7, 15, 23, 0.98));
+            border: 1px solid rgba(88, 215, 255, 0.2);
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 12px;
+        }
+
+        .pcr-temp {
+            font-size: 1.7rem;
+            color: var(--cyan);
+            font-weight: 700;
+        }
+
+        .pcr-phase {
+            color: var(--soft);
+            font-size: 1rem;
+            margin-top: 4px;
+        }
+
+        .pcr-cycle {
+            color: var(--green);
+            font-size: 1rem;
+        }
+
+        .pcr-block {
+            position: absolute;
+            left: 34px;
+            right: 34px;
+            bottom: 34px;
+            height: 84px;
+            border-radius: 22px;
+            background: linear-gradient(180deg, rgba(53, 71, 87, 0.9), rgba(19, 31, 43, 1));
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 12px;
+            padding-bottom: 14px;
+        }
+
+        .pcr-well {
+            width: 26px;
+            height: 48px;
+            border-radius: 12px 12px 14px 14px;
+            border: 1px solid rgba(167, 225, 255, 0.28);
+            background: rgba(255,255,255,0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pcr-well::after {
+            content: "";
+            position: absolute;
+            left: 4px;
+            right: 4px;
+            bottom: 4px;
+            height: 55%;
+            border-radius: 8px 8px 10px 10px;
+            background: linear-gradient(180deg, rgba(122, 200, 255, 0.88), rgba(54, 86, 160, 0.95));
+        }
+
+        .pcr-reaction {
+            left: 450px;
+            bottom: 72px;
+            width: 420px;
+            height: 280px;
+            opacity: 0;
+            transform: translateY(18px);
+        }
+
+        .pcr-reaction.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .dna-track {
+            position: absolute;
+            left: 38px;
+            right: 38px;
+            top: 24px;
+            height: 200px;
+            border-radius: 20px;
+            border: 1px solid rgba(88, 215, 255, 0.14);
+            background: rgba(8, 16, 27, 0.7);
+            overflow: hidden;
+        }
+
+        .double-strand,
+        .single-strand {
+            position: absolute;
+            left: 54px;
+            width: 238px;
+            height: 22px;
+            border-radius: 999px;
+        }
+
+        .double-strand {
+            top: 34px;
+            background: linear-gradient(90deg, rgba(88,215,255,0.75), rgba(95,255,170,0.78), rgba(88,215,255,0.75));
+            box-shadow: 0 0 18px rgba(88,215,255,0.2);
+        }
+
+        .double-strand.second {
+            top: 96px;
+        }
+
+        .single-strand {
+            top: 34px;
+            background: linear-gradient(90deg, rgba(88,215,255,0.82), rgba(88,215,255,0.22));
+            transform-origin: left center;
+            opacity: 0;
+        }
+
+        .single-strand.s2 {
+            top: 78px;
+        }
+
+        .primer {
+            position: absolute;
+            width: 38px;
+            height: 10px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--amber), #ffdf8d);
+            opacity: 0;
+            top: 60px;
+        }
+
+        .primer.left { left: 58px; }
+        .primer.right { right: 58px; }
+
+        .polymerase {
+            position: absolute;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 2px solid rgba(95,255,170,0.7);
+            background: radial-gradient(circle at 30% 30%, rgba(95,255,170,0.95), rgba(22,125,96,0.95));
+            box-shadow: 0 0 20px rgba(95,255,170,0.25);
+            opacity: 0;
+            top: 48px;
+            left: 76px;
+        }
+
+        .polymerase.second {
+            top: 116px;
+        }
+
+        .copy-counter {
+            position: absolute;
+            left: 44px;
+            bottom: 20px;
+            right: 44px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--soft);
+            font-size: 1.02rem;
+        }
+
+        .copy-bar {
+            flex: 1;
+            height: 10px;
+            margin-left: 14px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.08);
+            overflow: hidden;
+        }
+
+        .copy-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--green), var(--cyan));
+            box-shadow: 0 0 18px rgba(95,255,170,0.25);
+            transition: width 0.5s ease;
+        }
+
+        .sequence-panel {
+            left: 72px;
+            right: 72px;
+            top: 72px;
+            bottom: 148px;
+            border-radius: 26px;
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            background: linear-gradient(180deg, rgba(9, 17, 29, 0.95), rgba(5, 10, 18, 0.98));
+            padding: 24px 28px;
+            opacity: 0;
+            transform: translateY(18px);
+        }
+
+        .sequence-panel.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .sequence-title {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .sequence-title h3 {
+            color: var(--cyan);
+            font-size: 1.4rem;
+        }
+
+        .sequence-box {
+            margin-top: 12px;
+            padding: 20px;
+            border-radius: 18px;
+            background: rgba(8, 16, 27, 0.8);
+            border: 1px solid rgba(88, 215, 255, 0.12);
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 1.2rem;
+            line-height: 1.7;
+        }
+
+        .sequence-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .base {
+            min-width: 22px;
+            text-align: center;
+            padding: 4px 0;
+            color: #dff5ff;
+            border-bottom: 2px solid transparent;
+            transition: 0.3s ease;
+        }
+
+        .base.region {
+            border-bottom-color: rgba(88, 215, 255, 0.45);
+            box-shadow: inset 0 -10px 0 rgba(88, 215, 255, 0.08);
+        }
+
+        .base.mutation {
+            color: var(--mut);
+            border-bottom-color: rgba(255, 123, 114, 0.8);
+            box-shadow: inset 0 -12px 0 rgba(255, 123, 114, 0.16);
+        }
+
+        .annotation-row {
+            margin-top: 12px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .annotation {
+            border-radius: 999px;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            background: rgba(88, 215, 255, 0.09);
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            color: var(--soft);
+        }
+
+        .annotation.mutation {
+            background: rgba(255, 123, 114, 0.12);
+            border-color: rgba(255, 123, 114, 0.25);
+            color: #ffd7d2;
+        }
+
+        .crispr-complex {
+            left: 80px;
+            top: 170px;
+            width: 250px;
+            height: 130px;
+            cursor: grab;
+            opacity: 0;
+            transform: translateY(18px);
+            z-index: 6;
+        }
+
+        .crispr-complex.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .cas9 {
+            position: absolute;
+            left: 64px;
+            top: 12px;
+            width: 118px;
+            height: 100px;
+            border-radius: 48px;
+            background: radial-gradient(circle at 34% 30%, rgba(255, 132, 146, 0.98), rgba(164, 48, 66, 0.96));
+            border: 2px solid rgba(255, 190, 196, 0.4);
+            box-shadow: 0 0 26px rgba(255, 107, 127, 0.25);
+        }
+
+        .grna {
+            position: absolute;
+            left: 0;
+            top: 50px;
+            width: 150px;
+            height: 20px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(95,255,170,0.95), rgba(88,215,255,0.95));
+            box-shadow: 0 0 18px rgba(95,255,170,0.2);
+        }
+
+        .complex-label {
+            position: absolute;
+            bottom: -28px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: var(--soft);
+            font-size: 0.95rem;
+        }
+
+        .target-dna {
+            left: 280px;
+            right: 90px;
+            top: 170px;
+            height: 220px;
+            border-radius: 24px;
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            background: rgba(8, 16, 27, 0.78);
+            opacity: 0;
+            transform: translateY(18px);
+        }
+
+        .target-dna.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .target-strand {
+            position: absolute;
+            left: 48px;
+            right: 48px;
+            height: 16px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(122, 200, 255, 0.8), rgba(88, 215, 255, 0.55), rgba(122, 200, 255, 0.8));
+        }
+
+        .target-strand.top { top: 58px; }
+        .target-strand.bottom { top: 102px; }
+
+        .target-window {
+            position: absolute;
+            top: 42px;
+            left: 48%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 86px;
+            border-radius: 16px;
+            border: 2px solid rgba(255, 123, 114, 0.6);
+            background: rgba(255, 123, 114, 0.08);
+            box-shadow: 0 0 22px rgba(255, 123, 114, 0.12);
+        }
+
+        .target-window.nomatch {
+            border-color: rgba(122, 200, 255, 0.45);
+            background: rgba(122, 200, 255, 0.04);
+            box-shadow: none;
+        }
+
+        .pam-label,
+        .mutation-label,
+        .cut-label {
+            position: absolute;
+            font-size: 0.95rem;
+            color: var(--text);
+            background: rgba(4, 10, 18, 0.92);
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            padding: 8px 10px;
+            border-radius: 999px;
+        }
+
+        .pam-label { top: 18px; left: 54%; }
+        .mutation-label { bottom: 18px; left: 42%; }
+        .cut-label { top: 124px; left: 54%; opacity: 0; }
+
+        .cut-mark {
+            position: absolute;
+            top: 44px;
+            left: 50%;
+            transform: translateX(-50%) scaleY(0);
+            width: 6px;
+            height: 88px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(255,123,114,0.1), rgba(255,123,114,1), rgba(255,123,114,0.1));
+            box-shadow: 0 0 18px rgba(255,123,114,0.35);
+            transform-origin: center;
+        }
+
+        .cut-mark.active {
+            animation: slice 0.9s ease forwards;
+        }
+
+        @keyframes slice {
+            0% { transform: translateX(-50%) scaleY(0); }
+            60% { transform: translateX(-50%) scaleY(1); }
+            100% { transform: translateX(-50%) scaleY(1); }
+        }
+
+        .target-dna.cut .target-strand.top,
+        .target-dna.cut .target-strand.bottom {
+            width: calc(50% - 70px);
+        }
+
+        .target-dna.cut .target-strand.top::after,
+        .target-dna.cut .target-strand.bottom::after {
+            content: "";
+            position: absolute;
+            right: -22px;
+            top: 0;
+            width: calc(100% - 20px);
+            height: 100%;
+            border-radius: inherit;
+            background: inherit;
+            transform: translateX(146px);
+        }
+
+        .detection-chamber {
+            left: 120px;
+            right: 120px;
+            top: 90px;
+            bottom: 150px;
+            border-radius: 34px;
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            background: linear-gradient(180deg, rgba(9, 17, 29, 0.94), rgba(5, 10, 18, 0.98));
+            opacity: 0;
+            transform: translateY(18px);
+        }
+
+        .detection-chamber.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reader-window {
+            position: absolute;
+            left: 12%;
+            right: 12%;
+            top: 18%;
+            bottom: 24%;
+            border-radius: 28px;
+            background: radial-gradient(circle at center, rgba(88, 215, 255, 0.08), rgba(5, 10, 18, 0.9));
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            overflow: hidden;
+        }
+
+        .signal-core {
+            position: absolute;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) scale(0.35);
+            background: radial-gradient(circle at center, rgba(95,255,170,0.95), rgba(88,215,255,0.25), rgba(88,215,255,0));
+            filter: blur(2px);
+            opacity: 0.15;
+        }
+
+        .signal-core.positive {
+            animation: pulseSignal 1.6s ease-in-out infinite;
+            opacity: 1;
+            background: radial-gradient(circle at center, rgba(95,255,170,1), rgba(60,255,222,0.58), rgba(88,215,255,0));
+        }
+
+        .signal-core.negative {
+            background: radial-gradient(circle at center, rgba(122,200,255,0.18), rgba(122,200,255,0.04), rgba(88,215,255,0));
+            transform: translate(-50%, -50%) scale(0.2);
+            opacity: 0.4;
+        }
+
+        @keyframes pulseSignal {
+            0%, 100% { transform: translate(-50%, -50%) scale(0.58); box-shadow: 0 0 24px rgba(95,255,170,0.45); }
+            50% { transform: translate(-50%, -50%) scale(0.94); box-shadow: 0 0 72px rgba(95,255,170,0.65); }
+        }
+
+        .reader-scale {
+            position: absolute;
+            left: 16%;
+            right: 16%;
+            bottom: 16%;
+            height: 16px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.06);
+            overflow: hidden;
+        }
+
+        .reader-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #42d8ff, #66ffb7, #b4ff5e);
+            box-shadow: 0 0 30px rgba(95,255,170,0.4);
+            transition: width 0.9s ease;
+        }
+
+        .reader-metric {
+            position: absolute;
+            bottom: 9%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text);
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: 0.04em;
+        }
+
+        .diagnosis-card {
+            left: 88px;
+            right: 88px;
+            top: 72px;
+            bottom: 150px;
+            border-radius: 28px;
+            background: linear-gradient(180deg, rgba(14, 28, 43, 0.98), rgba(5, 10, 18, 0.98));
+            border: 2px solid rgba(88, 215, 255, 0.24);
+            padding: 34px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            opacity: 0;
+            transform: translateY(18px);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.35), 0 0 50px rgba(88, 215, 255, 0.12);
+        }
+
+        .diagnosis-card.positive {
+            border-color: rgba(95, 255, 170, 0.45);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.35), 0 0 70px rgba(95, 255, 170, 0.22);
+            background: linear-gradient(180deg, rgba(10, 34, 28, 0.98), rgba(5, 12, 18, 0.98));
+        }
+
+        .diagnosis-card.negative {
+            border-color: rgba(255, 146, 160, 0.34);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.35), 0 0 70px rgba(255, 123, 146, 0.16);
+            background: linear-gradient(180deg, rgba(38, 18, 28, 0.98), rgba(10, 10, 18, 0.98));
+        }
+
+        .diagnosis-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .diagnosis-main h3 {
+            font-size: 3.1rem;
+            line-height: 1.35;
+            margin-bottom: 22px;
+            padding: 16px 20px;
+            border-radius: 22px;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: rgba(255,255,255,0.05);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .diagnosis-main p {
+            color: var(--soft);
+            line-height: 1.6;
+            margin-bottom: 16px;
+            font-size: 1.28rem;
+        }
+
+        .diagnosis-main .positive {
+            color: #8bffcb;
+            text-shadow: 0 0 30px rgba(95,255,170,0.52);
+            background: linear-gradient(135deg, rgba(95,255,170,0.18), rgba(78,230,255,0.1));
+        }
+
+        .diagnosis-main .negative {
+            color: #ffd0d7;
+            text-shadow: 0 0 24px rgba(255, 123, 146, 0.28);
+            background: linear-gradient(135deg, rgba(255,123,146,0.16), rgba(255,208,215,0.08));
+        }
+
+        .diagnosis-main strong {
+            color: var(--text);
+            font-size: 1.08em;
+        }
+
+        .diagnosis-card {
+            align-items: center;
+            justify-items: center;
+        }
+
+        .diagnosis-main {
+            width: 100%;
+            max-width: 760px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .diagnosis-summary {
+            display: none;
+        }
+
+        .summary-line {
+            border-radius: 16px;
+            padding: 12px 14px;
+            background: rgba(255,255,255,0.03);
+            color: var(--soft);
+            line-height: 1.45;
+        }
+
+        .summary-line strong {
+            color: var(--text);
+        }
+
+        .result-area {
+            padding: 0 18px 18px;
+        }
+
+        .result-area-inner {
+            display: none;
+            border-radius: 22px;
+            border: 1px solid rgba(88, 215, 255, 0.16);
+            background: linear-gradient(180deg, rgba(11, 22, 36, 0.9), rgba(5, 10, 18, 0.94));
+            padding: 28px 30px;
+            min-height: 132px;
+            box-shadow: 0 14px 34px rgba(0,0,0,0.22);
+        }
+
+        .result-area-inner.active {
+            display: block;
+            animation: fadeUp 0.5s ease;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-area h3 {
+            color: var(--cyan);
+            margin-bottom: 10px;
+            font-size: 1.55rem;
+        }
+
+        .result-area p {
+            color: var(--soft);
+            line-height: 1.55;
+            font-size: 1.12rem;
+        }
+
+        .patient-selector {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(circle at 20% 20%, rgba(88, 215, 255, 0.15), transparent 20%),
+                radial-gradient(circle at 80% 12%, rgba(95, 255, 170, 0.1), transparent 22%),
+                rgba(2, 8, 14, 0.94);
+            backdrop-filter: blur(18px);
+            padding: 28px;
+        }
+
+        .selector-card {
+            width: min(1120px, 100%);
+            border-radius: 34px;
+            border: 1px solid rgba(88, 215, 255, 0.24);
+            background: linear-gradient(180deg, rgba(10, 20, 32, 0.94), rgba(5, 10, 18, 0.98));
+            box-shadow: 0 26px 80px rgba(0,0,0,0.45);
+            padding: 34px;
+        }
+
+        .selector-header h2 {
+            font-size: 2.3rem;
+            color: var(--text);
+        }
+
+        .selector-header p {
+            margin-top: 10px;
+            max-width: 860px;
+            color: var(--soft);
+            line-height: 1.6;
+        }
+
+        .patients-grid {
+            margin-top: 28px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+        }
+
+        .patient-option {
+            border-radius: 28px;
+            border: 1px solid rgba(88, 215, 255, 0.18);
+            background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            padding: 24px;
+            cursor: pointer;
+            transition: 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .patient-option:hover,
+        .patient-option.selected {
+            border-color: rgba(95, 255, 170, 0.7);
+            box-shadow: 0 0 32px rgba(95,255,170,0.14);
+            transform: translateY(-3px);
+        }
+
+        .patient-option.selected::after {
+            content: "Selected sample";
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            border-radius: 999px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            color: #04111c;
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            font-weight: 700;
+        }
+
+        .patient-label {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .patient-label h3 {
+            font-size: 1.35rem;
+        }
+
+        .patient-badge {
+            padding: 7px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            letter-spacing: 0.05em;
+            border: 1px solid rgba(88, 215, 255, 0.2);
+            color: var(--soft);
+        }
+
+        .patient-details {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .detail-box {
+            border-radius: 18px;
+            padding: 14px;
+            background: rgba(8, 16, 27, 0.82);
+            border: 1px solid rgba(88, 215, 255, 0.12);
+        }
+
+        .detail-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--soft);
+        }
+
+        .detail-value {
+            margin-top: 6px;
+            color: var(--text);
+            line-height: 1.45;
+        }
+
+        .selector-actions {
+            margin-top: 26px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .selector-hint {
+            color: var(--soft);
+            line-height: 1.55;
+            max-width: 600px;
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            color: #04111c;
+            box-shadow: 0 14px 38px rgba(88, 215, 255, 0.24);
+            font-size: 1rem;
+        }
+
+        .start-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .drag-active {
+            box-shadow: 0 0 36px rgba(95,255,170,0.35);
+        }
+
+        .hint-arrow {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-left: 3px solid rgba(95,255,170,0.65);
+            border-bottom: 3px solid rgba(95,255,170,0.65);
+            transform: rotate(-45deg);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .hint-arrow.visible {
+            opacity: 1;
+            animation: bob 1.2s ease-in-out infinite;
+        }
+
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotate(-45deg); }
+            50% { transform: translateY(8px) rotate(-45deg); }
+        }
+
+        .minimal-note {
+            font-size: 0.78rem;
+            color: var(--soft);
+            line-height: 1.35;
+        }
+
+        @media (max-width: 1240px) {
+            .workspace {
+                grid-template-columns: 220px 1fr 210px;
+            }
+        }
+
+        @media (max-width: 1080px) {
+            body {
+                overflow: auto;
+            }
+
+            .lab-container {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .workspace {
+                grid-template-columns: 1fr;
+                overflow: visible;
+            }
+
+            .stage-scene {
+                min-height: 620px;
+            }
+
+            .diagnosis-card {
+                grid-template-columns: 1fr;
+            }
+
+            .patients-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .progress-bar {
+                flex-wrap: wrap;
+            }
+
+            .selector-actions {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .patient-details {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="patient-selector" id="patientSelector">
+        <div class="selector-card">
+            <div class="selector-header">
+                <h2>CRISPR-Cas9 Virtual Biotechnology Laboratory</h2>
+                <p>Select a sample and run a clean KRAS mutation detection workflow step by step.</p>
+            </div>
+
+            <div class="patients-grid">
+                <div class="patient-option" id="patientA" onclick="lab.selectPatient('A')">
+                    <div class="patient-label">
+                        <h3>Patient A</h3>
+                        <div class="patient-badge">Cancer-associated KRAS sample</div>
+                    </div>
+                    <p class="panel-subtitle">Contains the KRAS G12D mutation.</p>
+                    <div class="patient-details">
+                        <div class="detail-box">
+                            <div class="detail-label">KRAS Codon 12</div>
+                            <div class="detail-value">GGT → GAT</div>
+                        </div>
+                        <div class="detail-box">
+                            <div class="detail-label">Interpretation</div>
+                            <div class="detail-value">CRISPR target present</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="patient-option" id="patientB" onclick="lab.selectPatient('B')">
+                    <div class="patient-label">
+                        <h3>Patient B</h3>
+                        <div class="patient-badge">Wild-type KRAS control</div>
+                    </div>
+                    <p class="panel-subtitle">Wild-type KRAS control sample.</p>
+                    <div class="patient-details">
+                        <div class="detail-box">
+                            <div class="detail-label">KRAS Codon 12</div>
+                            <div class="detail-value">GGT (wild type)</div>
+                        </div>
+                        <div class="detail-box">
+                            <div class="detail-label">Interpretation</div>
+                            <div class="detail-value">No CRISPR match</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="selector-actions">
+                <div class="selector-hint">
+                    One sample should light up and one should not.
+                </div>
+                <button class="start-btn" id="startLabBtn" onclick="lab.startLab()" disabled>Start Simulation</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="lab-container hidden" id="labContainer">
+        <div class="header">
+            <div class="title-block">
+                <h1>KRAS Mutation Detection with CRISPR-Cas9</h1>
+                <p>Interactive virtual lab for cancer-related KRAS mutation analysis</p>
+            </div>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="step-indicator active" data-step="1">1</div>
+                <div class="step-indicator" data-step="2">2</div>
+                <div class="step-indicator" data-step="3">3</div>
+                <div class="step-indicator" data-step="4">4</div>
+                <div class="step-indicator" data-step="5">5</div>
+                <div class="step-indicator" data-step="6">6</div>
+                <div class="step-indicator" data-step="7">7</div>
+                <div class="step-indicator" data-step="8">8</div>
+            </div>
+
+            <div class="header-actions">
+                <button class="sound-btn" id="soundBtn">Sound On</button>
+                <button class="nav-btn" id="nextBtn" disabled>Next Step</button>
+                <button class="reset-btn" onclick="lab.resetLab()">Reset Simulation</button>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="panel side-panel">
+                <div class="panel-header">
+                    <div class="panel-title">Protocol Control</div>
+                    <div class="panel-subtitle">One clear action at a time.</div>
+                </div>
+                <div class="instructions" id="instructions">
+                    <strong>Step 1.</strong> Confirm the selected tube.
+                </div>
+                <div class="control-card">
+                    <h3 id="controlTitle">Current Station</h3>
+                    <p id="controlText">Click the highlighted patient tube to begin.</p>
+                    <div class="control-tags" id="controlTags">
+                        <div class="control-tag" id="status1">Sample rack</div>
+                        <div class="control-tag" id="status2">DNA extraction</div>
+                        <div class="control-tag" id="status3">PCR</div>
+                        <div class="control-tag" id="status4">KRAS view</div>
+                        <div class="control-tag" id="status5">CRISPR</div>
+                        <div class="control-tag" id="status6">Cut</div>
+                        <div class="control-tag" id="status7">Signal</div>
+                        <div class="control-tag" id="status8">Diagnosis</div>
+                    </div>
+                    <button class="step-action-btn hidden" id="stepActionBtn">Run Action</button>
+                </div>
+                <div class="protocol-list">
+                    <div class="protocol-step active" id="eq1"><div class="protocol-num">1</div><div><div class="protocol-name">Sample</div><div class="protocol-mini">Choose patient</div></div></div>
+                    <div class="protocol-step" id="eq2"><div class="protocol-num">2</div><div><div class="protocol-name">Extraction</div><div class="protocol-mini">Get DNA</div></div></div>
+                    <div class="protocol-step" id="eq3"><div class="protocol-num">3</div><div><div class="protocol-name">PCR</div><div class="protocol-mini">Amplify KRAS</div></div></div>
+                    <div class="protocol-step" id="eq4"><div class="protocol-num">4</div><div><div class="protocol-name">Sequence</div><div class="protocol-mini">Inspect codon 12</div></div></div>
+                    <div class="protocol-step" id="eq5"><div class="protocol-num">5</div><div><div class="protocol-name">CRISPR</div><div class="protocol-mini">Guide binding</div></div></div>
+                    <div class="protocol-step" id="eq6"><div class="protocol-num">6</div><div><div class="protocol-name">Cut</div><div class="protocol-mini">Cas9 cleavage</div></div></div>
+                    <div class="protocol-step" id="eq7"><div class="protocol-num">7</div><div><div class="protocol-name">Signal</div><div class="protocol-mini">Fluorescence</div></div></div>
+                    <div class="protocol-step" id="eq8"><div class="protocol-num">8</div><div><div class="protocol-name">Diagnosis</div><div class="protocol-mini">Final result</div></div></div>
+                </div>
+            </div>
+
+            <div class="panel stage-panel">
+                <div class="stage-header">
+                    <div class="stage-title">
+                        <h2 id="stageTitle">Step 1. Sample Selection</h2>
+                        <p id="stageDescription">Select the sample tube to begin.</p>
+                    </div>
+                    <div class="badge" id="stepBadge">Laboratory Intake</div>
+                </div>
+
+                <div class="lab-stage">
+                    <div class="stage-scene" id="stageScene">
+                        <div class="stage-callout">
+                            <h4 id="sceneCalloutTitle">Do This</h4>
+                            <p id="sceneCalloutText">Click the selected sample tube.</p>
+                        </div>
+                        <div class="phase-banner" id="phaseBanner">Lab Action</div>
+                        <div class="video-frame scene-object hidden" id="stepVideoFrame">
+                            <video
+                                id="stepVideoPlayer"
+                                src=""
+                                autoplay
+                                muted
+                                loop
+                                playsinline
+                                preload="metadata"
+                            ></video>
+                            <iframe
+                                id="stepVideoEmbed"
+                                src=""
+                                title="Laboratory step video"
+                                allow="autoplay; encrypted-media; picture-in-picture"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                                allowfullscreen
+                                class="hidden"
+                            ></iframe>
+                            <div class="video-caption" id="stepVideoCaption">Step video</div>
+                        </div>
+                        <div class="ambient-monitor scene-object">
+                            <div class="monitor-grid">
+                                <div class="monitor-box">ID</div>
+                                <div class="monitor-box">KRAS</div>
+                                <div class="monitor-box">Cas9</div>
+                                <div class="monitor-box">PCR</div>
+                            </div>
+                        </div>
+
+                        <div class="test-tube-rack scene-object" id="testTubeRack">
+                            <div class="rack-base"></div>
+                            <div class="tube" id="tubeA">
+                                <div class="tube-label">A</div>
+                                <div class="tube-fluid"></div>
+                                <div class="sample-tag">Patient A</div>
+                            </div>
+                            <div class="tube" id="tubeB">
+                                <div class="tube-label">B</div>
+                                <div class="tube-fluid"></div>
+                                <div class="sample-tag">Patient B</div>
+                            </div>
+                        </div>
+
+                        <div class="pipette-tool scene-object hidden" id="pipetteTool">
+                            <div class="pipette-body"></div>
+                            <div class="pipette-tip"></div>
+                            <div class="pipette-drop"></div>
+                        </div>
+
+                        <div class="extraction-zone scene-object hidden" id="extractionZone">
+                            Drop here<br>
+                            <strong>DNA tube</strong>
+                        </div>
+
+                        <div class="microtube scene-object hidden" id="microtube">
+                            <div class="microtube-label">Extracted DNA</div>
+                        </div>
+
+                        <div class="centrifuge-unit scene-object hidden" id="centrifugeUnit">
+                            <div class="centrifuge-lid"></div>
+                            <div class="centrifuge-body"></div>
+                            <div class="centrifuge-rotor"></div>
+                            <div class="floating-label" style="left: 52px; top: 178px;">Centrifuge</div>
+                        </div>
+
+                        <div class="dna-cluster scene-object hidden" id="dnaCluster">
+                            <div class="helix">
+                                <div class="strand left"></div>
+                                <div class="strand right"></div>
+                                <div class="rung" style="top: 10px;"></div>
+                                <div class="rung" style="top: 30px; transform: rotate(12deg);"></div>
+                                <div class="rung" style="top: 50px; transform: rotate(-12deg);"></div>
+                                <div class="rung" style="top: 70px; transform: rotate(15deg);"></div>
+                                <div class="rung" style="top: 90px; transform: rotate(-15deg);"></div>
+                                <div class="rung" style="top: 110px; transform: rotate(10deg);"></div>
+                                <div class="rung" style="top: 130px; transform: rotate(-10deg);"></div>
+                            </div>
+                            <div class="floating-label" style="left: 10px; top: -18px;">Extracted DNA</div>
+                        </div>
+
+                        <div class="pcr-machine scene-object hidden" id="pcrMachine">
+                            <div class="pcr-screen">
+                                <div>
+                                    <div class="pcr-temp" id="pcrTemp">25 C</div>
+                                    <div class="pcr-phase" id="pcrPhase">PCR idle</div>
+                                </div>
+                                <div class="pcr-cycle" id="pcrCycle">Cycle 0</div>
+                            </div>
+                            <div class="pcr-block">
+                                <div class="pcr-well"></div>
+                                <div class="pcr-well"></div>
+                                <div class="pcr-well"></div>
+                                <div class="pcr-well"></div>
+                            </div>
+                        </div>
+
+                        <div class="pcr-reaction scene-object hidden" id="pcrReaction">
+                            <div class="dna-track">
+                                <div class="double-strand" id="double1"></div>
+                                <div class="double-strand second" id="double2"></div>
+                                <div class="single-strand" id="single1"></div>
+                                <div class="single-strand s2" id="single2"></div>
+                                <div class="primer left" id="primerLeft"></div>
+                                <div class="primer right" id="primerRight"></div>
+                                <div class="polymerase" id="polymerase1"></div>
+                                <div class="polymerase second" id="polymerase2"></div>
+                                <div class="floating-label" style="left: 18px; top: 8px;">KRAS segment</div>
+                                <div class="floating-label" style="right: 18px; top: 8px;">Polymerase + primers</div>
+                            </div>
+                            <div class="copy-counter">
+                                <div id="copyCount">Copies: 1</div>
+                                <div class="copy-bar"><div class="copy-fill" id="copyFill"></div></div>
+                            </div>
+                        </div>
+
+                        <div class="sequence-panel scene-object hidden" id="sequencePanel">
+                            <div class="sequence-title">
+                                <h3>KRAS sequence</h3>
+                                <div class="badge" id="sequenceBadge">Codon 12</div>
+                            </div>
+                            <div class="sequence-box" id="sequenceBox"></div>
+                            <div class="annotation-row">
+                                <div class="annotation">KRAS gene</div>
+                                <div class="annotation">Target region</div>
+                                <div class="annotation mutation" id="mutationAnnotation">Mutation site</div>
+                            </div>
+                        </div>
+
+                        <div class="crispr-complex scene-object hidden" id="crisprComplex">
+                            <div class="grna"></div>
+                            <div class="cas9"></div>
+                            <div class="complex-label">Cas9 + gRNA</div>
+                        </div>
+
+                        <div class="target-dna scene-object hidden" id="targetDNA">
+                            <div class="target-strand top"></div>
+                            <div class="target-strand bottom"></div>
+                            <div class="target-window" id="targetWindow"></div>
+                            <div class="pam-label">Target zone</div>
+                            <div class="mutation-label" id="targetStatusLabel">Mutation site</div>
+                            <div class="cut-mark" id="cutMark"></div>
+                            <div class="cut-label" id="cutLabel">Cas9 cleavage</div>
+                        </div>
+
+                        <div class="detection-chamber scene-object hidden" id="detectionChamber">
+                            <div class="reader-window">
+                                <div class="signal-core" id="signalCore"></div>
+                            </div>
+                            <div class="reader-scale">
+                                <div class="reader-fill" id="readerFill"></div>
+                            </div>
+                            <div class="reader-metric" id="readerMetric">Signal: baseline</div>
+                        </div>
+
+                        <div class="diagnosis-card scene-object hidden" id="diagnosisCard">
+                            <div class="diagnosis-main" id="diagnosisMain"></div>
+                            <div class="diagnosis-summary">
+                                <div class="summary-line"><strong>Workflow:</strong> DNA extraction → PCR amplification → KRAS visualization → CRISPR detection</div>
+                                <div class="summary-line"><strong>Assay logic:</strong> Cas9 cleavage occurs only when the guide RNA matches the mutation-containing KRAS amplicon.</div>
+                                <div class="summary-line"><strong>Presentation note:</strong> This virtual assay models a mutation-directed diagnostic concept for teaching purposes.</div>
+                            </div>
+                        </div>
+
+                        <div class="hint-arrow scene-object hidden" id="hintArrow"></div>
+                        <div class="scene-action-wrap">
+                            <button class="scene-action-btn hidden" id="sceneActionBtn">Run Step</button>
+                        </div>
+                        <div class="bench-surface"></div>
+                    </div>
+                </div>
+
+                <div class="result-area">
+                    <div class="result-area-inner" id="resultArea">
+                        <h3 id="resultTitle">Run Summary</h3>
+                        <p id="resultText">Short step summary.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel side-panel">
+                <div class="panel-header">
+                    <div class="panel-title">Quick Readout</div>
+                    <div class="panel-subtitle">Minimal live feedback.</div>
+                </div>
+
+                <div class="instructions" id="scienceBox">
+                    <strong>Goal.</strong><br>
+                    Detect a KRAS mutation with PCR + CRISPR.
+                </div>
+
+                <div class="equipment-grid">
+                    <div class="equipment active">
+                        <div class="equipment-top">
+                            <div class="equipment-icon">🧪</div>
+                            <div>
+                                <div class="equipment-title">Selected Sample</div>
+                                <div class="equipment-status" id="sampleInfo">No sample selected.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="equipment active">
+                        <div class="equipment-top">
+                            <div class="equipment-icon">🧬</div>
+                            <div>
+                                <div class="equipment-title">KRAS Target</div>
+                                <div class="equipment-status" id="targetInfo">Codon 12 is the key site.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="equipment active">
+                        <div class="equipment-top">
+                            <div class="equipment-icon">📊</div>
+                            <div>
+                                <div class="equipment-title">Run Status</div>
+                                <div class="equipment-status" id="runStatus">Waiting to start.</div>
+                            </div>
+                        </div>
+                        <div class="readout-list">
+                            <div class="readout" id="readoutExtract">DNA extracted</div>
+                            <div class="readout" id="readoutPCR">PCR amplified</div>
+                            <div class="readout" id="readoutTarget">Target bound</div>
+                            <div class="readout" id="readoutSignal">Signal read</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class VirtualLab {
+            constructor() {
+                this.currentStep = 1;
+                this.selectedPatient = null;
+                this.stepReady = false;
+                this.isMuted = false;
+                this.pcrTimer = null;
+                this.hasCut = false;
+                this.audioContext = null;
+                this.currentAction = null;
+                this.videoSources = {
+                    sample: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/r4LOnKcpDmo?autoplay=1&mute=1&controls=1&rel=0&playlist=r4LOnKcpDmo",
+                        caption: "Blood sample collection tubes."
+                    },
+                    centrifuge: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/Al49_IuD4y4?autoplay=1&mute=1&controls=1&rel=0&playlist=Al49_IuD4y4",
+                        caption: "Laboratory centrifuge operation."
+                    },
+                    pcr: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/DFHr7bbDdno?autoplay=1&mute=1&controls=1&rel=0&playlist=DFHr7bbDdno",
+                        caption: "PCR thermal cycler."
+                    },
+                    sequence: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/sURw5OSjEH0?autoplay=1&mute=1&controls=1&rel=0&playlist=sURw5OSjEH0",
+                        caption: "DNA mutation animation."
+                    },
+                    targeting: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/2pp17E4E-O8?autoplay=1&mute=1&controls=1&rel=0&playlist=2pp17E4E-O8",
+                        caption: "CRISPR-Cas9 guide targeting."
+                    },
+                    cutting: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/2pp17E4E-O8?autoplay=1&mute=1&controls=1&rel=0&start=93&playlist=2pp17E4E-O8",
+                        caption: "Cas9 cleavage concept."
+                    },
+                    signal: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/D4di99A14Ts?autoplay=1&mute=1&controls=1&rel=0&playlist=D4di99A14Ts",
+                        caption: "Fluorescent signal concept."
+                    },
+                    diagnosis: {
+                        type: "embed",
+                        url: "https://www.youtube-nocookie.com/embed/0wrNxCGKCws?autoplay=1&mute=1&controls=1&rel=0&playlist=0wrNxCGKCws",
+                        caption: "Mutation interpretation context."
+                    }
+                };
+
+                // The core educational target is a KRAS codon 12 mutation.
+                this.samples = {
+                    A: {
+                        name: "Patient A",
+                        mutationPositive: true,
+                        mutationName: "KRAS G12D",
+                        codonLabel: "GGT to GAT",
+                        clinical: "KRAS G12D positive sample.",
+                        sequenceTop: "5' ... A C T T G G A G C T G A T G G C G T A G G C A A G A G T G C C ... 3'",
+                        sequenceBottom: "3' ... T G A A C C T C G A C T A C C G C A T C C G T T C T C A C G G ... 5'",
+                        targetFoundText: "Target found."
+                    },
+                    B: {
+                        name: "Patient B",
+                        mutationPositive: false,
+                        mutationName: "Wild-type KRAS",
+                        codonLabel: "GGT",
+                        clinical: "Wild-type KRAS control.",
+                        sequenceTop: "5' ... A C T T G G A G C T G G T G G C G T A G G C A A G A G T G C C ... 3'",
+                        sequenceBottom: "3' ... T G A A C C T C G A C C A C C G C A T C C G T T C T C A C G G ... 5'",
+                        targetFoundText: "No target match."
+                    }
+                };
+
+                this.steps = [
+                    {
+                        title: "Step 1. Sample Selection",
+                        badge: "Laboratory Intake",
+                        description: "Choose the patient sample.",
+                        instructions: "Click the highlighted tube.",
+                        science: "One sample carries a KRAS mutation and one does not."
+                    },
+                    {
+                        title: "Step 2. DNA Extraction",
+                        badge: "Extraction",
+                        description: "Transfer sample, then spin it in the centrifuge.",
+                        instructions: "Drag the pipette into the DNA tube. The centrifuge will purify the sample.",
+                        science: "Extraction and centrifugation isolate DNA for PCR."
+                    },
+                    {
+                        title: "Step 3. PCR Amplification",
+                        badge: "Thermal Cycling",
+                        description: "Fast PCR of the KRAS region.",
+                        instructions: "Watch denaturation, annealing, and extension.",
+                        science: "PCR makes many copies of the KRAS target."
+                    },
+                    {
+                        title: "Step 4. DNA Visualization",
+                        badge: "Sequence Review",
+                        description: "Inspect codon 12.",
+                        instructions: "The highlighted base marks the key site.",
+                        science: "G12D changes the normal codon sequence."
+                    },
+                    {
+                        title: "Step 5. CRISPR Targeting",
+                        badge: "Sequence Recognition",
+                        description: "Guide RNA searches for the mutation.",
+                        instructions: "Drag Cas9-gRNA onto the DNA target.",
+                        science: "Binding occurs only with sequence complementarity."
+                    },
+                    {
+                        title: "Step 6. DNA Cutting",
+                        badge: "Cleavage",
+                        description: "Cas9 cuts only matched DNA.",
+                        instructions: "Press next to trigger the cut.",
+                        science: "No match means no cut."
+                    },
+                    {
+                        title: "Step 7. Detection Signal",
+                        badge: "Fluorescent Readout",
+                        description: "Fluorescence reports the result.",
+                        instructions: "Positive samples glow. Negative ones stay dim.",
+                        science: "Signal intensity reflects successful detection."
+                    },
+                    {
+                        title: "Step 8. Final Diagnosis",
+                        badge: "Report",
+                        description: "Final result for the selected sample.",
+                        instructions: "Review the result and reset if needed.",
+                        science: "KRAS mutations are relevant in cancer biology."
+                    }
+                ];
+
+                this.bindControls();
+            }
+
+            bindControls() {
+                document.getElementById("nextBtn").addEventListener("click", () => this.handleNext());
+                document.getElementById("tubeA").addEventListener("click", () => this.handleTubeClick("A"));
+                document.getElementById("tubeB").addEventListener("click", () => this.handleTubeClick("B"));
+                document.getElementById("soundBtn").addEventListener("click", () => this.toggleSound());
+                document.getElementById("stepActionBtn").addEventListener("click", () => {
+                    if (this.currentAction) this.currentAction();
+                });
+                document.getElementById("sceneActionBtn").addEventListener("click", () => {
+                    if (this.currentAction) this.currentAction();
+                });
+            }
+
+            selectPatient(patient) {
+                this.selectedPatient = patient;
+                document.getElementById("patientA").classList.toggle("selected", patient === "A");
+                document.getElementById("patientB").classList.toggle("selected", patient === "B");
+                document.getElementById("startLabBtn").disabled = false;
+                document.getElementById("startLabBtn").textContent = `Start with ${this.samples[patient].name}`;
+                this.playTone(540, 0.06, "triangle", 0.04);
+            }
+
+            startLab() {
+                if (!this.selectedPatient) return;
+
+                document.getElementById("patientSelector").classList.add("hidden");
+                document.getElementById("labContainer").classList.remove("hidden");
+                document.getElementById("sampleInfo").innerHTML = `<strong>${this.samples[this.selectedPatient].name}</strong><br>${this.samples[this.selectedPatient].clinical}`;
+                document.getElementById("runStatus").textContent = "Simulation started.";
+                this.playTone(420, 0.08, "sine", 0.04);
+                this.renderStep();
+            }
+
+            renderStep() {
+                const step = this.steps[this.currentStep - 1];
+                this.stepReady = false;
+                document.getElementById("phaseBanner").classList.remove("hidden");
+                document.getElementById("stageTitle").textContent = step.title;
+                document.getElementById("stepBadge").textContent = step.badge;
+                document.getElementById("stageDescription").textContent = step.description;
+                document.getElementById("instructions").innerHTML = `<strong>${step.title}</strong><br>${step.instructions}`;
+                document.getElementById("scienceBox").innerHTML = `<strong>Key idea.</strong><br>${step.science}`;
+                document.getElementById("sceneCalloutTitle").textContent = step.badge;
+                document.getElementById("sceneCalloutText").textContent = step.instructions;
+                document.getElementById("controlTitle").textContent = step.title;
+                document.getElementById("controlText").textContent = step.description;
+                document.getElementById("nextBtn").disabled = true;
+                document.getElementById("runStatus").textContent = `${step.badge}`;
+                this.setActionButton();
+                this.updateProgress();
+                this.updateEquipmentState();
+                this.showSceneForStep();
+            }
+
+            updateProgress() {
+                document.querySelectorAll(".step-indicator").forEach((indicator, index) => {
+                    const number = index + 1;
+                    indicator.classList.toggle("active", number === this.currentStep);
+                    indicator.classList.toggle("done", number < this.currentStep);
+                });
+            }
+
+            updateEquipmentState() {
+                for (let i = 1; i <= 8; i += 1) {
+                    const eq = document.getElementById(`eq${i}`);
+                    eq.classList.toggle("active", i === this.currentStep);
+                    eq.classList.toggle("done", i < this.currentStep);
+                }
+            }
+
+            setActionButton(label = "", handler = null) {
+                this.currentAction = handler;
+                const leftBtn = document.getElementById("stepActionBtn");
+                const sceneBtn = document.getElementById("sceneActionBtn");
+                if (!label || !handler) {
+                    leftBtn.classList.add("hidden");
+                    sceneBtn.classList.add("hidden");
+                    return;
+                }
+                leftBtn.textContent = label;
+                sceneBtn.textContent = label;
+                leftBtn.classList.remove("hidden");
+                sceneBtn.classList.remove("hidden");
+            }
+
+            showSceneForStep() {
+                this.hideAllSceneObjects();
+                this.clearHint();
+                if (this.pcrTimer) {
+                    clearInterval(this.pcrTimer);
+                    this.pcrTimer = null;
+                }
+
+                switch (this.currentStep) {
+                    case 1:
+                        this.prepareStep1();
+                        break;
+                    case 2:
+                        this.prepareStep2();
+                        break;
+                    case 3:
+                        this.prepareStep3();
+                        break;
+                    case 4:
+                        this.prepareStep4();
+                        break;
+                    case 5:
+                        this.prepareStep5();
+                        break;
+                    case 6:
+                        this.prepareStep6();
+                        break;
+                    case 7:
+                        this.prepareStep7();
+                        break;
+                    case 8:
+                        this.prepareStep8();
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            hideAllSceneObjects() {
+                [
+                    "pipetteTool", "extractionZone", "microtube", "centrifugeUnit", "dnaCluster", "pcrMachine",
+                    "pcrReaction", "sequencePanel", "crisprComplex", "targetDNA",
+                    "detectionChamber", "diagnosisCard", "stepVideoFrame"
+                ].forEach(id => {
+                    const el = document.getElementById(id);
+                    el.classList.add("hidden");
+                    el.classList.remove("visible", "dispense", "drag-active", "cut");
+                    if (id === "targetDNA") {
+                        document.getElementById("cutMark").classList.remove("active");
+                        document.getElementById("cutLabel").style.opacity = "0";
+                    }
+                });
+
+                document.getElementById("testTubeRack").classList.add("hidden");
+                document.getElementById("resultArea").classList.remove("active");
+                document.getElementById("phaseBanner").classList.remove("visible");
+                this.hideStepVideo();
+            }
+
+            prepareStep1() {
+                document.getElementById("testTubeRack").classList.remove("hidden");
+                this.showStepVideo(this.videoSources.sample);
+                document.getElementById("status1").textContent = "Current";
+                document.getElementById(`tube${this.selectedPatient}`).classList.add("selected");
+                this.positionHint(420, 330);
+            }
+
+            handleTubeClick(patient) {
+                if (this.currentStep !== 1 || patient !== this.selectedPatient) return;
+                document.getElementById("status1").textContent = "Done";
+                document.getElementById("resultTitle").textContent = "Sample Ready";
+                document.getElementById("resultText").textContent = `${this.samples[patient].name} entered the workflow.`;
+                this.showResultArea();
+                this.playTone(620, 0.08, "triangle", 0.05);
+                this.markReady("Step 1 complete.");
+            }
+
+            prepareStep2() {
+                const pipette = document.getElementById("pipetteTool");
+                const zone = document.getElementById("extractionZone");
+                const microtube = document.getElementById("microtube");
+                const centrifuge = document.getElementById("centrifugeUnit");
+                const dnaCluster = document.getElementById("dnaCluster");
+
+                pipette.classList.remove("hidden");
+                zone.classList.remove("hidden");
+                microtube.classList.remove("hidden");
+                dnaCluster.classList.remove("hidden");
+
+                setTimeout(() => {
+                    pipette.classList.add("visible");
+                    zone.classList.add("visible", "ready");
+                }, 30);
+
+                microtube.style.opacity = "0";
+                dnaCluster.style.opacity = "0";
+                document.getElementById("status2").textContent = "Current";
+                this.positionHint(470, 340);
+                this.enableDrag(pipette, zone, () => {
+                    pipette.classList.add("dispense");
+                    pipette.classList.add("hidden");
+                    this.showStepVideo(this.videoSources.centrifuge);
+                    document.getElementById("phaseBanner").textContent = "Centrifuge: rapid DNA separation";
+                    document.getElementById("phaseBanner").classList.add("visible");
+                    centrifuge.classList.add("hidden");
+                    this.playCentrifugeSound();
+                    setTimeout(() => {
+                        microtube.classList.add("visible");
+                        dnaCluster.classList.add("visible");
+                        document.getElementById("readoutExtract").classList.add("active");
+                        document.getElementById("status2").textContent = "Done";
+                        document.getElementById("resultTitle").textContent = "Extraction + Centrifugation";
+                        document.getElementById("resultText").textContent = "The sample was spun and purified DNA is now visible.";
+                        this.showResultArea();
+                        this.playTone(500, 0.08, "sine", 0.05);
+                        this.markReady("Step 2 complete.");
+                    }, 3400);
+                });
+            }
+
+            prepareStep3() {
+                const pcrMachine = document.getElementById("pcrMachine");
+                const pcrReaction = document.getElementById("pcrReaction");
+                pcrMachine.classList.remove("hidden");
+                pcrReaction.classList.remove("hidden");
+
+                setTimeout(() => {
+                    pcrMachine.classList.add("visible");
+                    pcrReaction.classList.add("visible");
+                }, 40);
+                document.getElementById("status3").textContent = "Current";
+                this.setActionButton("Run PCR", () => {
+                    this.setActionButton();
+                    this.showStepVideo(this.videoSources.pcr);
+                    document.getElementById("phaseBanner").textContent = "PCR: Denaturation -> Annealing -> Extension";
+                    document.getElementById("phaseBanner").classList.add("visible");
+                    this.runPCRAnimation();
+                });
+            }
+
+            runPCRAnimation() {
+                const phaseEl = document.getElementById("pcrPhase");
+                const tempEl = document.getElementById("pcrTemp");
+                const cycleEl = document.getElementById("pcrCycle");
+                const single1 = document.getElementById("single1");
+                const single2 = document.getElementById("single2");
+                const primerLeft = document.getElementById("primerLeft");
+                const primerRight = document.getElementById("primerRight");
+                const polymerase1 = document.getElementById("polymerase1");
+                const polymerase2 = document.getElementById("polymerase2");
+                const copyCount = document.getElementById("copyCount");
+                const copyFill = document.getElementById("copyFill");
+
+                const phases = [
+                    {
+                        name: "Denaturation",
+                        temp: "95 C",
+                        action: () => {
+                            single1.style.opacity = "1";
+                            single2.style.opacity = "1";
+                            single1.style.transform = "translateY(-18px)";
+                            single2.style.transform = "translateY(18px)";
+                            primerLeft.style.opacity = "0";
+                            primerRight.style.opacity = "0";
+                            polymerase1.style.opacity = "0";
+                            polymerase2.style.opacity = "0";
+                        }
+                    },
+                    {
+                        name: "Annealing",
+                        temp: "55 C",
+                        action: () => {
+                            primerLeft.style.opacity = "1";
+                            primerRight.style.opacity = "1";
+                            primerLeft.style.left = "70px";
+                            primerRight.style.right = "70px";
+                        }
+                    },
+                    {
+                        name: "Extension",
+                        temp: "72 C",
+                        action: () => {
+                            polymerase1.style.opacity = "1";
+                            polymerase2.style.opacity = "1";
+                            polymerase1.style.left = "150px";
+                            polymerase2.style.left = "210px";
+                            single1.style.transform = "translateY(0)";
+                            single2.style.transform = "translateY(0)";
+                        }
+                    }
+                ];
+
+                let cycle = 0;
+                let phase = 0;
+                const maxCyclesShown = 3;
+                this.pcrTimer = setInterval(() => {
+                    const current = phases[phase];
+                    phaseEl.textContent = current.name;
+                    tempEl.textContent = current.temp;
+                    document.getElementById("phaseBanner").textContent = `PCR: ${current.name} (${current.temp})`;
+                    current.action();
+                    this.playTone(phase === 0 ? 260 : phase === 1 ? 420 : 620, 0.05, "square", 0.02);
+
+                    if (phase === 2) {
+                        cycle += 1;
+                        const copies = Math.pow(2, cycle);
+                        cycleEl.textContent = `Cycle ${cycle}`;
+                        copyCount.textContent = `Copies: ${copies.toLocaleString()}`;
+                        copyFill.style.width = `${Math.min(100, (cycle / maxCyclesShown) * 100)}%`;
+                    }
+
+                    phase += 1;
+                    if (phase >= phases.length) {
+                        phase = 0;
+                    }
+
+                    if (cycle >= maxCyclesShown && phase === 0) {
+                        clearInterval(this.pcrTimer);
+                        this.pcrTimer = null;
+                        cycleEl.textContent = "Cycle 30";
+                        copyCount.textContent = "Copies: >1,000,000";
+                        copyFill.style.width = "100%";
+                        document.getElementById("readoutPCR").classList.add("active");
+                        document.getElementById("status3").textContent = "Done";
+                        document.getElementById("resultTitle").textContent = "PCR Complete";
+                        document.getElementById("resultText").textContent = "The KRAS region was amplified.";
+                        document.getElementById("phaseBanner").textContent = "PCR complete: amplified KRAS";
+                        this.showResultArea();
+                        this.playTone(720, 0.12, "triangle", 0.05);
+                        this.markReady("Step 3 complete.");
+                    }
+                }, 450);
+            }
+
+            prepareStep4() {
+                const panel = document.getElementById("sequencePanel");
+                panel.classList.remove("hidden");
+                this.showStepVideo(this.videoSources.sequence);
+                setTimeout(() => panel.classList.add("visible"), 30);
+                document.getElementById("status4").textContent = "Current";
+                this.setActionButton("Reveal Mutation Site", () => {
+                    this.renderSequence();
+                    document.getElementById("status4").textContent = "Done";
+                    document.getElementById("resultTitle").textContent = "KRAS Sequence";
+                    document.getElementById("resultText").textContent = this.samples[this.selectedPatient].mutationPositive
+                        ? "The KRAS G12D site is present."
+                        : "No KRAS mutation is shown at codon 12.";
+                    this.showResultArea();
+                    this.playTone(560, 0.08, "triangle", 0.04);
+                    this.setActionButton();
+                    this.markReady("Step 4 complete.");
+                });
+            }
+
+            renderSequence() {
+                const box = document.getElementById("sequenceBox");
+                const top = this.samples[this.selectedPatient].sequenceTop.split(" ");
+                const bottom = this.samples[this.selectedPatient].sequenceBottom.split(" ");
+                const mutationIndex = this.samples[this.selectedPatient].mutationPositive ? 10 : 10;
+
+                const buildRow = (items, reverse = false) => items.map((base, index) => {
+                    const isRegion = index >= 8 && index <= 12;
+                    const isMutation = index === mutationIndex && this.samples[this.selectedPatient].mutationPositive;
+                    return `<span class="base ${isRegion ? "region" : ""} ${isMutation ? "mutation" : ""}">${base}</span>`;
+                }).join("");
+
+                box.innerHTML = `
+                    <div class="sequence-row">${buildRow(top)}</div>
+                    <div class="sequence-row">${buildRow(bottom, true)}</div>
+                `;
+
+                document.getElementById("mutationAnnotation").textContent = this.samples[this.selectedPatient].mutationPositive
+                    ? "Mutation site: G12D"
+                    : "Reference site: wild type";
+            }
+
+            prepareStep5() {
+                const complex = document.getElementById("crisprComplex");
+                const targetDNA = document.getElementById("targetDNA");
+                const targetWindow = document.getElementById("targetWindow");
+                const targetStatus = document.getElementById("targetStatusLabel");
+
+                complex.classList.remove("hidden");
+                targetDNA.classList.remove("hidden");
+                this.showStepVideo(this.videoSources.targeting);
+                setTimeout(() => {
+                    complex.classList.add("visible");
+                    targetDNA.classList.add("visible");
+                }, 30);
+
+                targetWindow.classList.toggle("nomatch", !this.samples[this.selectedPatient].mutationPositive);
+                targetStatus.textContent = this.samples[this.selectedPatient].mutationPositive
+                    ? "Mutation site: codon 12 guide match"
+                    : "Wild-type site: guide mismatch";
+
+                document.getElementById("status5").textContent = "Current";
+                this.positionHint(520, 310);
+
+                this.enableDrag(complex, targetDNA, () => {
+                    document.getElementById("status5").textContent = "Done";
+                    document.getElementById("targetInfo").innerHTML = this.samples[this.selectedPatient].mutationPositive
+                        ? "<strong>Target found.</strong><br>Guide matches."
+                        : "<strong>No match.</strong><br>Guide does not bind well.";
+                    if (this.samples[this.selectedPatient].mutationPositive) {
+                        document.getElementById("readoutTarget").classList.add("active");
+                    }
+                    document.getElementById("resultTitle").textContent = "CRISPR Targeting";
+                    document.getElementById("resultText").textContent = this.samples[this.selectedPatient].mutationPositive
+                        ? "Cas9-gRNA binds the KRAS mutation site."
+                        : "Cas9-gRNA does not find a good match.";
+                    this.showResultArea();
+                    this.playTone(this.samples[this.selectedPatient].mutationPositive ? 660 : 300, 0.1, "sawtooth", 0.04);
+                    this.markReady("Step 5 complete.");
+                });
+            }
+
+            prepareStep6() {
+                const targetDNA = document.getElementById("targetDNA");
+                targetDNA.classList.remove("hidden");
+                this.showStepVideo(this.videoSources.cutting);
+                setTimeout(() => targetDNA.classList.add("visible"), 30);
+                document.getElementById("status6").textContent = "Current";
+                this.setActionButton("Cut DNA", () => {
+                    this.setActionButton();
+                    document.getElementById("phaseBanner").textContent = "Cas9 cleavage at the target site";
+                    document.getElementById("phaseBanner").classList.add("visible");
+                    this.performCutAnimation(() => {
+                        this.markReady("Cut animation complete.");
+                    });
+                });
+            }
+
+            prepareStep7() {
+                const chamber = document.getElementById("detectionChamber");
+                const core = document.getElementById("signalCore");
+                const fill = document.getElementById("readerFill");
+                const metric = document.getElementById("readerMetric");
+
+                chamber.classList.remove("hidden");
+                this.showStepVideo(this.videoSources.signal);
+                setTimeout(() => chamber.classList.add("visible"), 30);
+
+                core.className = "signal-core";
+                fill.style.width = "0%";
+                document.getElementById("status7").textContent = "Current";
+                this.setActionButton("Read Fluorescence", () => {
+                    this.setActionButton();
+                    document.getElementById("phaseBanner").textContent = "Reading fluorescent signal";
+                    document.getElementById("phaseBanner").classList.add("visible");
+                    setTimeout(() => {
+                    if (this.samples[this.selectedPatient].mutationPositive) {
+                        core.classList.add("positive");
+                        fill.style.width = "92%";
+                        metric.textContent = "Signal: strong positive";
+                        document.getElementById("status7").textContent = "Done";
+                        document.getElementById("readoutSignal").classList.add("active");
+                        this.playTone(740, 0.14, "sine", 0.06);
+                    } else {
+                        core.classList.add("negative");
+                        fill.style.width = "12%";
+                        metric.textContent = "Signal: baseline";
+                        document.getElementById("status7").textContent = "Done";
+                        this.playTone(220, 0.12, "triangle", 0.03);
+                    }
+
+                    document.getElementById("resultTitle").textContent = "Detection Signal";
+                    document.getElementById("resultText").textContent = this.samples[this.selectedPatient].mutationPositive
+                        ? "Positive sample shows a bright signal."
+                        : "Negative sample stays near baseline.";
+                    document.getElementById("phaseBanner").textContent = this.samples[this.selectedPatient].mutationPositive
+                        ? "Positive fluorescence"
+                        : "No fluorescence detected";
+                    this.showResultArea();
+                    this.markReady("Step 7 complete.");
+                    }, 220);
+                });
+            }
+
+            prepareStep8() {
+                const card = document.getElementById("diagnosisCard");
+                card.classList.remove("hidden");
+                card.classList.remove("positive", "negative");
+                this.showStepVideo(this.videoSources.diagnosis);
+                setTimeout(() => card.classList.add("visible"), 30);
+
+                const positive = this.samples[this.selectedPatient].mutationPositive;
+                card.classList.add(positive ? "positive" : "negative");
+                document.getElementById("diagnosisMain").innerHTML = positive ? `
+                    <h3 class="positive">Positive: KRAS Mutation Detected</h3>
+                    <p>The sample contains <strong>KRAS G12D</strong>.</p>
+                    <p>CRISPR matched, cut, and produced fluorescence.</p>
+                ` : `
+                    <h3 class="negative">Negative: No KRAS Mutation Detected</h3>
+                    <p>The sample shows <strong>wild-type KRAS</strong>.</p>
+                    <p>CRISPR did not match, so there was no cut and no signal.</p>
+                `;
+
+                document.getElementById("phaseBanner").classList.remove("visible");
+                document.getElementById("phaseBanner").classList.add("hidden");
+                document.getElementById("phaseBanner").textContent = "";
+
+                document.getElementById("status8").textContent = positive
+                    ? "Positive report issued."
+                    : "Negative report issued.";
+                document.getElementById("resultTitle").textContent = "Final Result";
+                document.getElementById("resultText").textContent = positive
+                    ? "KRAS mutation detected."
+                    : "No KRAS mutation detected.";
+                this.showResultArea();
+                this.markReady("Simulation complete.");
+            }
+
+            handleNext() {
+                if (!this.stepReady) return;
+
+                if (this.currentStep >= this.steps.length) {
+                    return;
+                }
+
+                this.playTone(480, 0.06, "triangle", 0.04);
+                this.currentStep += 1;
+                this.renderStep();
+            }
+
+            performCutAnimation(callback) {
+                const targetDNA = document.getElementById("targetDNA");
+                const cutMark = document.getElementById("cutMark");
+                const cutLabel = document.getElementById("cutLabel");
+
+                targetDNA.classList.remove("hidden");
+                targetDNA.classList.add("visible");
+                cutMark.classList.remove("active");
+                cutLabel.style.opacity = "0";
+
+                setTimeout(() => {
+                    if (this.samples[this.selectedPatient].mutationPositive) {
+                        targetDNA.classList.add("cut");
+                        cutMark.classList.add("active");
+                        cutLabel.style.opacity = "1";
+                        document.getElementById("status6").textContent = "Done";
+                        this.hasCut = true;
+                        this.playTone(860, 0.08, "square", 0.05);
+                        this.playTone(620, 0.08, "square", 0.04);
+                    } else {
+                        document.getElementById("status6").textContent = "Done";
+                        this.hasCut = false;
+                        this.playTone(210, 0.1, "sawtooth", 0.03);
+                    }
+
+                    document.getElementById("resultTitle").textContent = "DNA Cutting";
+                    document.getElementById("resultText").textContent = this.samples[this.selectedPatient].mutationPositive
+                        ? "Cas9 cut the matched KRAS target."
+                        : "No cut occurred because the target did not match.";
+                    this.showResultArea();
+                    setTimeout(callback, 650);
+                }, 120);
+            }
+
+            markReady(message, enableButton = true) {
+                this.stepReady = enableButton;
+                document.getElementById("nextBtn").disabled = !enableButton;
+                document.getElementById("runStatus").textContent = message;
+            }
+
+            toggleSound() {
+                this.isMuted = !this.isMuted;
+                document.getElementById("soundBtn").textContent = this.isMuted ? "Sound Off" : "Sound On";
+            }
+
+            playTone(frequency, duration = 0.08, type = "sine", gain = 0.04) {
+                if (this.isMuted) return;
+                try {
+                    const ctx = this.audioContext || new (window.AudioContext || window.webkitAudioContext)();
+                    this.audioContext = ctx;
+                    const osc = ctx.createOscillator();
+                    const amp = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.value = frequency;
+                    amp.gain.value = gain;
+                    osc.connect(amp);
+                    amp.connect(ctx.destination);
+                    osc.start();
+                    amp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+                    osc.stop(ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            playCentrifugeSound() {
+                if (this.isMuted) return;
+                try {
+                    const ctx = this.audioContext || new (window.AudioContext || window.webkitAudioContext)();
+                    this.audioContext = ctx;
+                    const osc = ctx.createOscillator();
+                    const amp = ctx.createGain();
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(120, ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(420, ctx.currentTime + 0.8);
+                    amp.gain.setValueAtTime(0.04, ctx.currentTime);
+                    amp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1);
+                    osc.connect(amp);
+                    amp.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 1);
+                } catch (e) {}
+            }
+
+            showStepVideo(source) {
+                const frame = document.getElementById("stepVideoFrame");
+                const player = document.getElementById("stepVideoPlayer");
+                const embed = document.getElementById("stepVideoEmbed");
+                const captionEl = document.getElementById("stepVideoCaption");
+                frame.classList.remove("failed");
+                captionEl.textContent = source.caption;
+                player.onerror = null;
+                player.onloadeddata = null;
+                player.pause();
+                player.classList.add("hidden");
+                player.removeAttribute("src");
+                player.load();
+
+                if (source.type === "embed") {
+                    embed.classList.remove("hidden");
+                    if (embed.src !== source.url) {
+                        embed.src = source.url;
+                    }
+                } else {
+                    embed.classList.add("hidden");
+                    embed.src = "";
+                    player.classList.remove("hidden");
+                    player.src = source.url;
+                    player.load();
+                    player.play().catch(() => {});
+                }
+                frame.classList.remove("hidden");
+                requestAnimationFrame(() => frame.classList.add("visible"));
+            }
+
+            hideStepVideo() {
+                const frame = document.getElementById("stepVideoFrame");
+                const player = document.getElementById("stepVideoPlayer");
+                const embed = document.getElementById("stepVideoEmbed");
+                frame.classList.remove("visible");
+                frame.classList.add("hidden");
+                player.pause();
+                player.classList.add("hidden");
+                player.removeAttribute("src");
+                player.load();
+                embed.src = "";
+                embed.classList.add("hidden");
+            }
+
+            showResultArea() {
+                document.getElementById("resultArea").classList.add("active");
+            }
+
+            positionHint(left, top) {
+                const hint = document.getElementById("hintArrow");
+                hint.classList.remove("hidden");
+                hint.style.left = `${left}px`;
+                hint.style.top = `${top}px`;
+                hint.classList.add("visible");
+            }
+
+            clearHint() {
+                const hint = document.getElementById("hintArrow");
+                hint.classList.add("hidden");
+                hint.classList.remove("visible");
+            }
+
+            enableDrag(draggable, dropTarget, onDrop) {
+                const stage = document.getElementById("stageScene");
+                const startLeft = draggable.offsetLeft;
+                const startTop = draggable.offsetTop;
+
+                const pointerDown = (event) => {
+                    event.preventDefault();
+                    draggable.classList.add("drag-active");
+                    draggable.style.cursor = "grabbing";
+                    const rect = draggable.getBoundingClientRect();
+                    const stageRect = stage.getBoundingClientRect();
+                    const offsetX = event.clientX - rect.left;
+                    const offsetY = event.clientY - rect.top;
+
+                    const pointerMove = (moveEvent) => {
+                        const nextLeft = moveEvent.clientX - stageRect.left - offsetX;
+                        const nextTop = moveEvent.clientY - stageRect.top - offsetY;
+                        draggable.style.left = `${Math.max(0, Math.min(stage.clientWidth - draggable.offsetWidth, nextLeft))}px`;
+                        draggable.style.top = `${Math.max(0, Math.min(stage.clientHeight - draggable.offsetHeight, nextTop))}px`;
+                    };
+
+                    const pointerUp = () => {
+                        draggable.classList.remove("drag-active");
+                        draggable.style.cursor = "grab";
+                        window.removeEventListener("pointermove", pointerMove);
+                        window.removeEventListener("pointerup", pointerUp);
+
+                        const dragRect = draggable.getBoundingClientRect();
+                        const dropRect = dropTarget.getBoundingClientRect();
+                        const hit = !(
+                            dragRect.right < dropRect.left ||
+                            dragRect.left > dropRect.right ||
+                            dragRect.bottom < dropRect.top ||
+                            dragRect.top > dropRect.bottom
+                        );
+
+                        draggable.removeEventListener("pointerdown", pointerDown);
+                        if (hit) {
+                            this.clearHint();
+                            onDrop();
+                        } else {
+                            draggable.style.left = `${startLeft}px`;
+                            draggable.style.top = `${startTop}px`;
+                            draggable.addEventListener("pointerdown", pointerDown);
+                        }
+                    };
+
+                    window.addEventListener("pointermove", pointerMove);
+                    window.addEventListener("pointerup", pointerUp);
+                };
+
+                draggable.addEventListener("pointerdown", pointerDown);
+            }
+
+            resetLab() {
+                window.location.reload();
+            }
+        }
+
+        const lab = new VirtualLab();
+    </script>
+</body>
+</html>
